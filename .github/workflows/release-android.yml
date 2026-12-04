@@ -2,10 +2,16 @@ name: Android Release (APK + AAB)
 
 # STREET LEGENDS - Android build pipeline.
 #
-# Job 1 (static-checks): runs on every push - C# syntax parse, brace balance,
-#   using-resolution, scene/GUID wiring. No Unity licence needed.
-# Job 2 (build-android): Unity 2022.3.45f1 Android build (IL2CPP, ARM64, APK)
-#   via game-ci/unity-builder. REQUIRES a Unity licence secret - see BUILDING.md.
+# Job 1 (static-checks): C# syntax parse + scene/GUID wiring. No Unity licence needed.
+# Job 2 (build-android): Unity 2022.3.45f1 Android build (IL2CPP, ARM64, APK + AAB).
+#   Licence handling, in order of preference:
+#     A) UNITY_LICENSE secret exists  -> used directly (fastest, no Unity sign-in).
+#     B) UNITY_EMAIL + UNITY_PASSWORD -> the workflow generates the activation file,
+#        signs in to Unity's licensing site via game-ci's puppeteer tool, obtains the
+#        Personal licence and builds in the SAME run. No manual .alf/.ulf handling.
+#     C) neither                      -> fail fast with instructions. Never fake an APK.
+#   NOTE: the `secrets` context is not allowed inside `if:` conditionals, so the
+#   licence mode is computed once into job-level env (HAS_DIRECT_LICENCE / HAS_LOGIN).
 # Job 3 (release): attaches the APK + AAB to a GitHub Release.
 
 on:
@@ -20,6 +26,8 @@ permissions:
 
 env:
   UNITY_VERSION: 2022.3.45f1
+  HAS_DIRECT_LICENCE: ${{ secrets.UNITY_LICENSE != '' }}
+  HAS_LOGIN: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
 
 jobs:
   static-checks:
@@ -51,15 +59,22 @@ jobs:
         with:
           lfs: false
 
-      # Unity cannot build without an activated licence. Fail FAST with instructions
-      # instead of a cryptic activation error, and never fabricate an APK.
-      - name: Verify Unity licence secrets
+      # Unity cannot build without an activated licence. Fail FAST with actionable
+      # instructions instead of a cryptic activation error, and never fabricate an APK.
+      - name: Verify licence configuration
         run: |
-          if [ -z "${{ secrets.UNITY_LICENSE }}" ] && [ -z "${{ secrets.UNITY_SERIAL }}" ]; then
-            echo "::error::Unity licence secrets are NOT configured on this repository."
-            echo "::error::This project cannot build a real APK without one. Follow BUILDING.md:"
-            echo "::error::  1. Personal licence: create a .ulf via manual activation and add it as the UNITY_LICENSE secret."
-            echo "::error::  2. Pro/Plus licence: add UNITY_EMAIL, UNITY_PASSWORD and UNITY_SERIAL secrets."
+          if [ "$HAS_DIRECT_LICENCE" = "true" ]; then
+            echo "Licence mode A: UNITY_LICENSE secret is set."
+          elif [ "$HAS_LOGIN" = "true" ]; then
+            echo "Licence mode B: automated Personal licence activation via UNITY_EMAIL/UNITY_PASSWORD."
+          else
+            echo "::error::No Unity licence is configured. Pick ONE of:"
+            echo "::error:: A) Add secret UNITY_LICENSE with the full content of a .ulf licence file (see BUILDING.md)."
+            echo "::error:: B) Add secrets UNITY_EMAIL and UNITY_PASSWORD (a free Unity account). The workflow then"
+            echo "::error::    signs in to Unity's licence service automatically. If Unity emails a verification"
+            echo "::error::    code, the mailbox must allow IMAP (Gmail/Outlook/Yahoo/Foxmail/QQ) - add secret"
+            echo "::error::    EMAIL_PASSWORD when the mail password differs from UNITY_PASSWORD. If you use an"
+            echo "::error::    authenticator app, add secret UNITY_TOTP_KEY (the setup key)."
             exit 1
           fi
 
@@ -69,11 +84,71 @@ jobs:
           sudo docker image prune -af || true
           df -h /
 
-      # Library folder must be fresh per runner - it is not committed (see .gitignore).
+      # -------------------------------------------------- licence mode B (automated)
+      - name: Generate Unity activation file (.alf)
+        if: env.HAS_DIRECT_LICENCE != 'true'
+        run: |
+          docker run --rm -v "$PWD":/activity -w /activity \
+            unityci/editor:ubuntu-${UNITY_VERSION}-android-3.1.0 \
+            xvfb-run -a unity-editor \
+              -logFile /activity/activation.log \
+              -nographics -batchmode -quit -createManualActivationFile
+          ALF=$(ls Unity_v*.alf | head -1)
+          echo "ALF_FILE=$ALF" >> "$GITHUB_ENV"
+          echo "Generated activation file: $ALF"
+
+      - name: Upload activation file (fallback for manual activation)
+        if: env.HAS_DIRECT_LICENCE != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-activation-file
+          path: Unity_v*.alf
+          retention-days: 7
+
+      - name: Acquire Personal licence (.ulf) via Unity licensing service
+        if: env.HAS_DIRECT_LICENCE != 'true'
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_TOTP_KEY: ${{ secrets.UNITY_TOTP_KEY }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+        run: |
+          npm install --global unity-license-activate
+
+          ARGS=("$UNITY_EMAIL" "$UNITY_PASSWORD" "$ALF_FILE")
+          if [ -n "$UNITY_TOTP_KEY" ]; then
+            ARGS+=(--authenticator-key "$UNITY_TOTP_KEY")
+          fi
+          if [ -n "$EMAIL_PASSWORD" ]; then
+            ARGS+=(--email-password "$EMAIL_PASSWORD")
+          fi
+
+          unity-license-activate "${ARGS[@]}"
+
+          ULF=$(ls Unity_v*.ulf | head -1)
+          echo "Licence file acquired: $ULF"
+
+          # Export as UNITY_LICENSE for the remaining steps of this job (multiline-safe).
+          echo "UNITY_LICENSE<<UNITY_LICENCE_EOF" >> "$GITHUB_ENV"
+          cat "$ULF" >> "$GITHUB_ENV"
+          echo "UNITY_LICENCE_EOF" >> "$GITHUB_ENV"
+
+      - name: Upload licence activation error screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: licence-activation-error
+          path: |
+            error.png
+            activation.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # -------------------------------------------------- build
       - name: Build APK (IL2CPP, ARM64)
         uses: game-ci/unity-builder@v4
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || env.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
@@ -96,7 +171,7 @@ jobs:
       - name: Build AAB (extra output)
         uses: game-ci/unity-builder@v4
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || env.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
