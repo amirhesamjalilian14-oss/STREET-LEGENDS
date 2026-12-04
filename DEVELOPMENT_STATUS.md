@@ -141,6 +141,21 @@ document. Fixes are in git history on this branch.
 - not verified (impossible here): Unity API-level compile, play mode, device behaviour —
   see §C and `BUILDING.md`
 
+## G. Android release pipeline status (live evidence)
+
+- Workflow: `.github/workflows/release-android.yml` on `main`
+- `static-checks` job: **success** (C# parse of 25 scripts, using-resolution,
+  scene/GUID wiring) — run 47341008354
+- `build-android` job: **stops at the Unity licence gate by design** — the repository has
+  no `UNITY_LICENSE` secret, Unity builds are impossible without one, and this project
+  will not ship a fake APK. The run fails fast with step-by-step activation instructions
+  (annotations on the run + `BUILDING.md`).
+- `release` job: skipped (nothing to publish until a build exists)
+- **To get the real APK link:** add the `UNITY_LICENSE` secret (free Personal licence,
+  ~10 minutes, steps in `BUILDING.md`), then run Actions → Android Release → Run workflow.
+  The workflow then builds the APK + AAB (IL2CPP, ARM64) and attaches them to a
+  `v0.1.xxx` GitHub Release.
+
 ## E. What was NOT faked
 
 - Multiplayer is not simulated. The menu says **NOT CONFIGURED** and the transport
