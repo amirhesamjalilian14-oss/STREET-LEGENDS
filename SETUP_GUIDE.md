@@ -54,6 +54,11 @@ Code that already adapts: `VehicleFactory.MakeMaterial` prefers
 
 ## 5. Build an APK
 
+> **Automated option:** `.github/workflows/release-android.yml` builds the APK + AAB on
+> GitHub Actions and attaches them to a Release. One-time Unity licence secret setup is
+> documented in `BUILDING.md` (free Personal licence, ~10 minutes).
+
+
 1. `File → Build Settings`
    - Platform: **Android** → Switch Platform
    - Scene list must contain exactly `Assets/Scenes/MainScene.unity` (already configured
@@ -72,7 +77,9 @@ Code that already adapts: `VehicleFactory.MakeMaterial` prefers
 ### Recommended Player Settings for this project
 
 - Colour Space: **Linear** (already set)
-- Graphics APIs: Vulkan first, OpenGLES3 fallback (already set)
+- Graphics APIs: **OpenGLES3 (explicit)** — the broadest compatibility choice for
+  mid-range devices; URP 14 is fully GLES3-capable. If you only target Vulkan-capable
+  devices, add Vulkan at the top of the list in Player Settings → Other Settings.
 - Static/Dynamic batching: default; the world marks generated geometry static
 - Managed Stripping: **Medium**
 - `ProjectSettings.asset` already enables `AndroidFilterTouchesWhenObscured` so a

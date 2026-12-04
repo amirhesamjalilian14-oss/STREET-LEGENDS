@@ -34,10 +34,21 @@ namespace StreetLegends.Missions
             var data = CreateInstance<MissionData>();
             data.id = id;
             data.type = type;
+            data.titleKey = TitleKeyFor(type);
             data.creditsReward = reward;
             data.difficulty = difficulty;
             data.name = id;
             return data;
+        }
+
+        private static string TitleKeyFor(MissionType type)
+        {
+            switch (type)
+            {
+                case MissionType.TimeTrial: return "mission.time";
+                case MissionType.DriftAttack: return "mission.drift";
+                default: return "mission.race";
+            }
         }
     }
 
@@ -178,6 +189,7 @@ namespace StreetLegends.Missions
         private void UpdateCheckpointProgress()
         {
             if (_world == null || _world.Checkpoints == null || _world.Checkpoints.Length == 0) return;
+            if (_player == null) return;
 
             var target = _world.Checkpoints[_nextCheckpoint];
             float distance = Vector3.Distance(target.position, _player.transform.position);
@@ -188,7 +200,10 @@ namespace StreetLegends.Missions
                 _nextCheckpoint = (_nextCheckpoint + 1) % _world.Checkpoints.Length;
                 Progress01 = CheckpointsPassed / (float)Mathf.Max(1, Active.checkpointsRequired);
 
-                if (Active.type == MissionType.CheckpointRace && CheckpointsPassed >= Active.checkpointsRequired)
+                // Both race types finish on the checkpoint ring: a checkpoint race pays by
+                // completion, a time trial records the elapsed time as the run's result.
+                if (CheckpointsPassed >= Active.checkpointsRequired &&
+                    (Active.type == MissionType.CheckpointRace || Active.type == MissionType.TimeTrial))
                 {
                     Complete();
                     return;

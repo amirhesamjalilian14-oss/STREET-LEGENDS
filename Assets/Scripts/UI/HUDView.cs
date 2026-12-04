@@ -177,8 +177,6 @@ namespace StreetLegends.UI
             var bar = UIFactory.Rect(_root, "TopBar",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(900f, 96f));
 
-            _statusText = _statusText; // keep reference
-
             var missionLabel = UIFactory.AnchoredLabel(bar, "Mission", "FREE DRIVE", 26, TextAnchor.MiddleCenter,
                 UIFactory.Dim, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -14f), new Vector2(900f, 40f), FontStyle.Bold);
@@ -231,7 +229,7 @@ namespace StreetLegends.UI
             Place(Controls.Brake.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-350f, 120f));
 
             Controls.Throttle = UIFactory.RoundButton(_root, "Throttle", "GAS", 196f,
-                new Color(1f, 0.48f, 0.09f, 0.85f), UIFactory.AspaltColor, 30f);
+                new Color(1f, 0.48f, 0.09f, 0.85f), UIFactory.AsphaltColor, 30f);
             Place(Controls.Throttle.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(-140f, 130f));
 
             // Nitro above the throttle

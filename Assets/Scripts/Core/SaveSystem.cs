@@ -1,14 +1,27 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
 namespace StreetLegends.Core
 {
+    /// <summary>
+    /// One upgrade level entry per vehicle. A flat serialisable list is used instead of
+    /// Dictionary because <c>JsonUtility</c> silently drops Dictionary fields, which used
+    /// to make upgrade purchases evaporate between sessions.
+    /// </summary>
+    [Serializable]
+    public sealed class UpgradeEntry
+    {
+        public string vehicleId = "";
+        public int level = 0;
+    }
+
     /// <summary>Persisted player profile. Kept flat and versioned so it can evolve safely.</summary>
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 1;
+        public int version = 2;
 
         // Language: "en" | "fa"
         public string language = "en";
@@ -18,9 +31,8 @@ namespace StreetLegends.Core
         public string paintHex = "#FF7A18";
         public int rimStyle = 0;
 
-        // Upgrades per vehicle id -> level 0..5
-        public System.Collections.Generic.Dictionary<string, int> upgrades =
-            new System.Collections.Generic.Dictionary<string, int>();
+        // Upgrades per vehicle: level 0..5 (serialisable list - see UpgradeEntry)
+        public List<UpgradeEntry> upgrades = new List<UpgradeEntry>();
 
         // Progress
         public int credits = 5000;
@@ -34,6 +46,30 @@ namespace StreetLegends.Core
         public bool cameraShake = true;
         public int qualityLevel = 1; // 0 low / 1 medium / 2 high
         public bool firstRunDone = false;
+
+        /// <summary>Upgrade level (0..5) for a vehicle; 0 when never upgraded.</summary>
+        public int GetUpgradeLevel(string vehicleId)
+        {
+            if (string.IsNullOrEmpty(vehicleId)) return 0;
+            for (int i = 0; i < upgrades.Count; i++)
+                if (upgrades[i].vehicleId == vehicleId) return upgrades[i].level;
+            return 0;
+        }
+
+        /// <summary>Writes the upgrade level for a vehicle, creating the entry on first write.</summary>
+        public void SetUpgradeLevel(string vehicleId, int level)
+        {
+            if (string.IsNullOrEmpty(vehicleId)) return;
+            for (int i = 0; i < upgrades.Count; i++)
+            {
+                if (upgrades[i].vehicleId == vehicleId)
+                {
+                    upgrades[i].level = level;
+                    return;
+                }
+            }
+            upgrades.Add(new UpgradeEntry { vehicleId = vehicleId, level = level });
+        }
     }
 
     /// <summary>

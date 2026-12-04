@@ -33,7 +33,7 @@ startup, so the project runs with **zero external art assets** and no missing re
 | Day/night, sun arc, fog, rain, headlights | ✅ implemented |
 | Police pursuit (heat model, units, arrest) | ✅ implemented |
 | Missions: checkpoint race, time trial, drift attack + rewards | ✅ implemented |
-| Garage: car select, paint, rims, upgrades, credits | ✅ implemented |
+| Garage: car select, paint, rims, upgrades, credits (persisted) | ✅ implemented |
 | Save system (JSON, atomic write, persistentDataPath) | ✅ implemented |
 | Localization FA / EN | ✅ implemented |
 | Multiplayer | ⛔ **architecture only** — no transport, no fake players |
@@ -87,9 +87,17 @@ No third-party art, audio or fonts are bundled. Textures, meshes, the engine sou
 and the world are generated at runtime by the code in `Assets/Scripts`. If you later add
 authored assets, keep them under `Assets/Art` and record their license in this file.
 
+## Building the Android APK
+
+`.github/workflows/release-android.yml` builds the signed-check APK (IL2CPP, ARM64) and the
+Play-Store AAB with Unity 2022.3.45f1 on GitHub Actions, then attaches them to a Release.
+The one-time Unity licence secret setup (free Personal licence) is documented in
+**`BUILDING.md`**. `Tools/verify_project.py` runs static verification in CI on every push.
+
 ## Documents
 
 - `README.md` — this file
+- `BUILDING.md` — how the APK/AAB is produced (CI + local), licence setup
 - `PROJECT_ARCHITECTURE.md` — modules, data flow, ownership boundaries
 - `DEVELOPMENT_STATUS.md` — implemented / partial / missing, with file references
 - `SETUP_GUIDE.md` — install, open, run, build an APK

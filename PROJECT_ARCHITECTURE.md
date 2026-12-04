@@ -42,7 +42,8 @@ MainScene.unity
       ├── MissionManager.Initialize()     4 missions
       ├── GarageManager.Initialize()      3 vehicles, paint, rims, upgrades
       └── UIManager.Create()
-           ├── HUDView (canvas 1)         speedo, bars, touch controls
+           ├── EventSystem                created once by UIFactory (uGUI input)
+           ├── HUDView (canvas 1)         speedo, bars, touch controls (safe-area fitted)
            └── screens (canvas 1)         menu, pause, garage, settings,
                                           missions, multiplayer, results, busted
 ```
@@ -119,7 +120,7 @@ slowly behind the overlay. Every transition also flushes `SaveSystem.Save()`.
   "selectedVehicleId": "sl_sprinter",
   "paintHex": "#FF7A18",
   "rimStyle": 0,
-  "upgrades": { "sl_sprinter": 2 },
+  "upgrades": [ { "vehicleId": "sl_sprinter", "level": 2 } ],
   "credits": 5000,
   "bestTimeTrialSeconds": 0,
   "completedMissions": 0,
@@ -133,9 +134,9 @@ slowly behind the overlay. Every transition also flushes `SaveSystem.Save()`.
 Writes are atomic (`.tmp` + replace). The file is flushed on pause, on app pause, and on
 every state change out of `Driving`.
 
-> Known limitation: `JsonUtility` serialises `Dictionary` only through a wrapper in older
-> Unity versions. `upgrades` is declared as `Dictionary<string,int>` — if your Unity build
-> drops it, replace with `List<UpgradeEntry>` (see `DEVELOPMENT_STATUS.md`).
+> Note: `upgrades` is a `List<UpgradeEntry>` (v2 save format). It used to be a
+> `Dictionary<string,int>`, which `JsonUtility` silently drops — upgrade purchases did not
+> survive a restart until this was fixed (see `DEVELOPMENT_STATUS.md`, agent review).
 
 ## 7. Extension points
 

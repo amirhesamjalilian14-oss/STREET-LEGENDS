@@ -72,7 +72,9 @@ namespace StreetLegends.Police
 
             if (Busted)
             {
-                UpdateBusted();
+                // Busted overlay is shown by the UI (BustedEvent); time runs at 0.25 so the
+                // world keeps moving slowly behind the panel. The UI calls ClearBusted()
+                // when the player continues.
                 return;
             }
 
@@ -153,7 +155,7 @@ namespace StreetLegends.Police
                 Quaternion.LookRotation(_player.position - spawnPos));
 
             var unit = unitObject.AddComponent<PoliceUnit>();
-            unit.Configure(_player, this);
+            unit.Configure(_player, this, _world);
             _units.Add(unit);
         }
 
@@ -212,6 +214,8 @@ namespace StreetLegends.Police
     /// <summary>
     /// One pursuing unit. Steering is a proportional chase controller with a simple
     /// "cut the corner" target, speed is limited by distance so it does not orbit forever.
+    /// The road graph is injected once via <see cref="Configure"/> - never scene-scanned
+    /// per frame.
     /// </summary>
     public sealed class PoliceUnit : MonoBehaviour
     {
@@ -220,13 +224,14 @@ namespace StreetLegends.Police
 
         private Transform _player;
         private PoliceSystem _system;
+        private WorldBuilder _world;
         private Vector3 _velocity;
-        private float _repathTimer;
 
-        public void Configure(Transform player, PoliceSystem system)
+        public void Configure(Transform player, PoliceSystem system, WorldBuilder world)
         {
             _player = player;
             _system = system;
+            _world = world;
         }
 
         private void Update()
@@ -247,11 +252,10 @@ namespace StreetLegends.Police
             if (desiredDir.sqrMagnitude < 0.001f) desiredDir = transform.forward;
 
             // Blend the chase direction with the road tangent so units stay on the tarmac.
-            var world = FindObjectOfType<WorldBuilder>();
-            if (world != null)
+            if (_world != null)
             {
                 Vector3 tangent;
-                world.ClosestRoadPoint(transform.position, out tangent);
+                _world.ClosestRoadPoint(transform.position, out tangent);
                 desiredDir = Vector3.Slerp(desiredDir, tangent, 0.35f).normalized;
             }
 
@@ -264,8 +268,6 @@ namespace StreetLegends.Police
                 Quaternion look = Quaternion.LookRotation(_velocity.normalized, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, look, dt * 4.5f);
             }
-
-            _repathTimer -= dt;
         }
 
         private void OnCollisionEnter(Collision collision)

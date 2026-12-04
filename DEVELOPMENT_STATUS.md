@@ -3,9 +3,12 @@
 Status legend: **✅ implemented** (real, runs) · **⚠️ partial** (works with limits)
 · **⛔ not implemented** (honestly missing) · **📝 stub only** (structure, no behaviour)
 
-Last review: hand-off build 0.1.0 — **Unity could not be executed in this environment**,
-so no editor/play-mode verification was performed. Static review of every script was done
-instead; see "Known risks" below.
+Last review: **agent verification pass, 2026-12-04** — every script was re-read line by
+line and statically verified (`Tools/verify_project.py`: syntax parse of all 25 C# files,
+using-resolution, scene/GUID wiring). Four compile errors and six runtime/logic bugs that
+the hand-off build shipped with were found and **fixed** (see section F). Unity could not
+be executed in this environment, so editor/play-mode verification is still outstanding and
+the first `game-ci` build is the compile authority.
 
 ---
 
@@ -91,6 +94,52 @@ All 15 are implemented as working code, not placeholders.
 - Engine sound is a generated 2 s loop (`Vehicle/EngineAudio.cs`).
 - Car, world, AI cars, rain and UI are 100 % procedural.
 - If you add authored assets, record their licence in `README.md`.
+
+## F. Agent verification pass — 2026-12-04 (what was wrong, and what was fixed)
+
+Verified by reading every script against the Unity 2022.3 API, not by trusting this
+document. Fixes are in git history on this branch.
+
+### F.1 Compile errors (the hand-off build could NOT have compiled)
+
+| # | Where | Problem | Fix |
+| --- | --- | --- | --- |
+| 1 | `UI/HUDView.cs` | `UIFactory.AspaltColor` — member does not exist (declared `AsphaltColor`) | typo corrected |
+| 2 | `UI/UIManager.cs` | `_ => onClick()` lambda passed where `UIFactory.MenuButton` expects `Action` (parameterless) | `onClick` passed directly |
+| 3 | `Vehicle/VehicleInput.cs` | `SaveSystem` referenced without `using StreetLegends.Core` | using added |
+| 4 | `Vehicle/VehicleController.cs` | same unresolved `SaveSystem` reference | using added |
+
+### F.2 Runtime bugs fixed
+
+| # | Where | Problem | Fix |
+| --- | --- | --- | --- |
+| 5 | `UI/UIFactory.cs` | **no EventSystem existed** — both uGUI canvases are built from code, so every touch button and menu button would be dead on device | `CreateCanvas` creates one `EventSystem` + `StandaloneInputModule` exactly once |
+| 6 | `Core/SaveSystem.cs` | `upgrades` was `Dictionary<string,int>` — `JsonUtility` silently drops it, upgrades never persisted (hand-off §C.1 confirmed real) | save format v2: `[Serializable] List<UpgradeEntry>` + `GetUpgradeLevel/SetUpgradeLevel` accessors; `GarageManager` call sites adapted |
+| 7 | `Missions/MissionManager.cs` | TimeTrial had **no completion path** — it could only fail at timeout; best time was never recorded | TimeTrial completes at the checkpoint ring before the target time and records `bestTimeTrialSeconds` |
+| 8 | `UI/UIManager.cs` | BUSTED overlay was never hidden after CONTINUE | overlay hidden in `StartDrive`/`RestartRun` |
+| 9 | `CameraRig/ChaseCamera.cs` | follow camera was never tagged `MainCamera` → `Camera.main` returned null → rain particles never followed the player | camera tagged at creation |
+| 10 | `Vehicle/WheelVisual.cs` | `LateUpdate` overwrote the collider pose with base rotation + steer, cancelling wheel spin | pose from `GetWorldPose` applied as-is (it already contains steer/spin) |
+| 11 | `UI/UIFactory.cs` | `SafeArea` was a no-op (empty offsets) — HUD could sit under notches | real `SafeAreaFitter` applies `Screen.safeArea` on resolution changes; menu screens are now parented under a safe-area root too |
+
+### F.3 Performance / correctness hardening
+
+| # | Where | Problem | Fix |
+| --- | --- | --- | --- |
+| 12 | `Police/PoliceSystem.cs` | `PoliceUnit.Update` called `FindObjectOfType<WorldBuilder>()` **every frame** during chases (hand-off §5.4 confirmed) | road graph injected once via `Configure(player, system, world)` |
+| 13 | `Missions/MissionManager.cs` | all four missions shared the default title "SPEED RACE" | `CreateRuntime` maps type → `titleKey` |
+| 14 | `Traffic/TrafficManager.cs` | `SetDensity` could only shrink; raising density did nothing | grow path spawns cars |
+| 15 | `UI/UIManager.cs` | quality clamp allowed index 3 (out of the 3-level UI), `_dynamicLabels` grew unbounded on language toggles | clamp 0..2; list cleared on rebuild; `_mpStatusText` now actually refreshes |
+| 16 | `Vehicle/VehicleController.cs` | drift telemetry dereferenced `Data` before the null guard | guarded |
+
+### F.4 Static verification evidence
+
+- `python3 Tools/verify_project.py` → `RESULT: OK` (25 scripts parsed, 0 errors)
+- the script was validated against deliberately broken input (bogus using, syntax error,
+  unbalanced brace) and correctly exits non-zero
+- scene `MainScene.unity` ↔ `GameBootstrap.cs.meta` ↔ `EditorBuildSettings.asset` GUID
+  chain verified
+- not verified (impossible here): Unity API-level compile, play mode, device behaviour —
+  see §C and `BUILDING.md`
 
 ## E. What was NOT faked
 

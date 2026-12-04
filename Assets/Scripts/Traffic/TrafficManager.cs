@@ -93,11 +93,31 @@ namespace StreetLegends.Traffic
         public void SetDensity(int count)
         {
             targetCarCount = Mathf.Clamp(count, 0, 30);
+
+            // Shrink: despawn the tail of the list.
             while (_cars.Count > targetCarCount)
             {
                 int last = _cars.Count - 1;
                 Destroy(_cars[last].gameObject);
                 _cars.RemoveAt(last);
+            }
+
+            // Grow: spawn the difference so a quality change really changes traffic.
+            if (_world != null && _world.RoadPath != null && _world.RoadPath.Length > 0)
+            {
+                var random = new System.Random(777 + _cars.Count);
+                while (_cars.Count < targetCarCount)
+                {
+                    int i = _cars.Count;
+                    float t = (i + (float)random.NextDouble() * 0.6f) / Mathf.Max(1, targetCarCount);
+                    float lane = (i % 2 == 0 ? -3.6f : 3.6f) + (float)(random.NextDouble() - 0.5f) * 0.8f;
+                    float speed = Mathf.Lerp(cruiseSpeedMin, cruiseSpeedMax, (float)random.NextDouble());
+
+                    var carObject = AICarBuilder.Build($"Traffic_{i:D2}", AICarBuilder.Traffic(i * 31 + 7), transform);
+                    var car = carObject.AddComponent<TrafficCar>();
+                    car.Configure(_world, t, lane, speed, i);
+                    _cars.Add(car);
+                }
             }
         }
 

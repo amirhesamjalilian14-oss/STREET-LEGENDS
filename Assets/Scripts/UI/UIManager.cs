@@ -19,6 +19,7 @@ namespace StreetLegends.UI
         public static UIManager Instance { get; private set; }
 
         private Canvas _canvas;
+        private RectTransform _screenRoot;
         private GameManager _game;
         private Vehicle.VehicleController _player;
         private HUDView _hud;
@@ -61,6 +62,9 @@ namespace StreetLegends.UI
             _canvas = UIFactory.CreateCanvas("UI_Canvas", transform);
             _hud = HUDView.Create(_canvas.transform, _player);
 
+            // Menu overlays live under their own safe-area root so headers clear the notch.
+            _screenRoot = UIFactory.SafeArea(_canvas.transform, "ScreenSafeArea");
+
             BuildMainMenu();
             BuildPauseScreen();
             BuildGarageScreen();
@@ -87,6 +91,9 @@ namespace StreetLegends.UI
         private void OnLanguageChanged()
         {
             // Rebuild the menu screens so every label is in the new language.
+            // Drop references to the labels of the screens about to be destroyed
+            // so the list cannot grow with stale entries over many language switches.
+            _dynamicLabels.Clear();
             DestroyScreen(ref _menuRoot);
             DestroyScreen(ref _pauseRoot);
             DestroyScreen(ref _garageRoot);
@@ -152,7 +159,7 @@ namespace StreetLegends.UI
         private void BuildMainMenu()
         {
             _menuRoot = new GameObject("MainMenu", typeof(RectTransform));
-            _menuRoot.transform.SetParent(_canvas.transform, false);
+            _menuRoot.transform.SetParent(_screenRoot, false);
             Stretch(_menuRoot.GetComponent<RectTransform>());
 
             // Asymmetric split: heavy left rail of actions, light right info column.
@@ -248,6 +255,9 @@ namespace StreetLegends.UI
 
         private void RefreshMenuBindings()
         {
+            if (_mpStatusText != null)
+                UIFactory.SetText(_mpStatusText, "STATUS: " + Multiplayer.NetworkSession.Status);
+
             if (_creditsText != null)
                 UIFactory.SetText(_creditsText, $"{SaveSystem.Data.credits:N0} CR");
 
@@ -279,7 +289,7 @@ namespace StreetLegends.UI
         private void BuildPauseScreen()
         {
             _pauseRoot = new GameObject("PauseScreen", typeof(RectTransform));
-            _pauseRoot.transform.SetParent(_canvas.transform, false);
+            _pauseRoot.transform.SetParent(_screenRoot, false);
             Stretch(_pauseRoot.GetComponent<RectTransform>());
 
             var dim = UIFactory.PanelRect(_pauseRoot.transform, "Dim", new Color(0.02f, 0.02f, 0.03f, 0.82f),
@@ -315,7 +325,7 @@ namespace StreetLegends.UI
         private void BuildGarageScreen()
         {
             _garageRoot = new GameObject("GarageScreen", typeof(RectTransform));
-            _garageRoot.transform.SetParent(_canvas.transform, false);
+            _garageRoot.transform.SetParent(_screenRoot, false);
             Stretch(_garageRoot.GetComponent<RectTransform>());
 
             UIFactory.PanelRect(_garageRoot.transform, "Backdrop", new Color(0.045f, 0.05f, 0.058f, 0.96f),
@@ -415,7 +425,7 @@ namespace StreetLegends.UI
         private void BuildSettingsScreen()
         {
             _settingsRoot = new GameObject("SettingsScreen", typeof(RectTransform));
-            _settingsRoot.transform.SetParent(_canvas.transform, false);
+            _settingsRoot.transform.SetParent(_screenRoot, false);
             Stretch(_settingsRoot.GetComponent<RectTransform>());
 
             var dim = UIFactory.PanelRect(_settingsRoot.transform, "Dim", new Color(0.02f, 0.02f, 0.03f, 0.9f),
@@ -487,7 +497,7 @@ namespace StreetLegends.UI
                 new Vector2(0f, 0f), new Vector2(0.55f, 1f), Vector2.zero, new Vector2(0f, 0f));
             _dynamicLabels.Add(label);
 
-            var valueButton = UIFactory.MenuButton(row, "Value", value(), _ => onClick(),
+            var valueButton = UIFactory.MenuButton(row, "Value", value(), onClick,
                 new Vector2(0f, 64f), primary: false, fontSize: 26f);
             var rect = valueButton.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.55f, 0f);
@@ -508,7 +518,7 @@ namespace StreetLegends.UI
         private void BuildMissionsScreen()
         {
             _missionsRoot = new GameObject("MissionsScreen", typeof(RectTransform));
-            _missionsRoot.transform.SetParent(_canvas.transform, false);
+            _missionsRoot.transform.SetParent(_screenRoot, false);
             Stretch(_missionsRoot.GetComponent<RectTransform>());
 
             UIFactory.PanelRect(_missionsRoot.transform, "Backdrop", new Color(0.045f, 0.05f, 0.058f, 0.96f),
@@ -566,7 +576,7 @@ namespace StreetLegends.UI
         private void BuildMultiplayerScreen()
         {
             _multiplayerRoot = new GameObject("MultiplayerScreen", typeof(RectTransform));
-            _multiplayerRoot.transform.SetParent(_canvas.transform, false);
+            _multiplayerRoot.transform.SetParent(_screenRoot, false);
             Stretch(_multiplayerRoot.GetComponent<RectTransform>());
 
             var dim = UIFactory.PanelRect(_multiplayerRoot.transform, "Dim", new Color(0.02f, 0.02f, 0.03f, 0.92f),
@@ -610,7 +620,7 @@ namespace StreetLegends.UI
         private void BuildResultsScreen()
         {
             _resultsRoot = new GameObject("ResultsScreen", typeof(RectTransform));
-            _resultsRoot.transform.SetParent(_canvas.transform, false);
+            _resultsRoot.transform.SetParent(_screenRoot, false);
             Stretch(_resultsRoot.GetComponent<RectTransform>());
 
             var dim = UIFactory.PanelRect(_resultsRoot.transform, "Dim", new Color(0.02f, 0.02f, 0.03f, 0.88f),
@@ -647,7 +657,7 @@ namespace StreetLegends.UI
         private void BuildBustedOverlay()
         {
             _bustedRoot = new GameObject("BustedOverlay", typeof(RectTransform));
-            _bustedRoot.transform.SetParent(_canvas.transform, false);
+            _bustedRoot.transform.SetParent(_screenRoot, false);
             Stretch(_bustedRoot.GetComponent<RectTransform>());
             _bustedRoot.SetActive(false);
 
@@ -677,6 +687,7 @@ namespace StreetLegends.UI
         {
             Time.timeScale = 1f;
             Police.PoliceSystem.Instance?.ClearAll();
+            UIFactory.Show(_bustedRoot, false);
             _game.SetState(state);
         }
 
@@ -684,6 +695,7 @@ namespace StreetLegends.UI
         {
             Time.timeScale = 1f;
             Police.PoliceSystem.Instance?.ClearAll();
+            UIFactory.Show(_bustedRoot, false);
             Missions.MissionManager.Instance?.Abort();
 
             var world = FindObjectOfType<World.WorldBuilder>();
@@ -736,7 +748,7 @@ namespace StreetLegends.UI
             if (police != null)
                 police.BustedEvent += () => { if (_bustedRoot != null) _bustedRoot.SetActive(true); };
 
-            QualitySettings.SetQualityLevel(Mathf.Clamp(SaveSystem.Data.qualityLevel, 0, 3), true);
+            QualitySettings.SetQualityLevel(Mathf.Clamp(SaveSystem.Data.qualityLevel, 0, 2), true);
             ShowForState(_game != null ? _game.State : GameState.MainMenu);
         }
     }

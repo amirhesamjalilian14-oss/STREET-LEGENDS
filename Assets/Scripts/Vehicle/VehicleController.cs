@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using StreetLegends.Core;
 
 namespace StreetLegends.Vehicle
 {
@@ -83,7 +84,7 @@ namespace StreetLegends.Vehicle
                 ? Mathf.Clamp01(_rb.velocity.magnitude / Data.TopSpeedMps)
                 : 0f;
 
-            UpdateDriftTelemetry();
+            if (Data != null) UpdateDriftTelemetry();
 
             if (Mathf.Abs(SpeedKmh) < 1f && ThrottleInput < 0.01f)
             {

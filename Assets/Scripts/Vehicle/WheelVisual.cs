@@ -13,8 +13,6 @@ namespace StreetLegends.Vehicle
         [System.NonSerialized] public bool Motor;
 
         private Transform _visual;
-        private Vector3 _baseLocalPosition;
-        private Quaternion _baseLocalRotation;
 
         public void Bind(WheelCollider collider, Transform visual, bool steer, bool motor)
         {
@@ -22,24 +20,17 @@ namespace StreetLegends.Vehicle
             _visual = visual;
             Steer = steer;
             Motor = motor;
-            if (_visual != null)
-            {
-                _baseLocalPosition = _visual.localPosition;
-                _baseLocalRotation = _visual.localRotation;
-            }
         }
 
         private void LateUpdate()
         {
             if (Collider == null || _visual == null) return;
 
+            // GetWorldPose already includes steering angle, suspension travel and the
+            // rolling rotation from physics - applying anything else on top of it would
+            // cancel the wheel spin, so the pose is used as-is.
             Collider.GetWorldPose(out Vector3 pos, out Quaternion rot);
             _visual.SetPositionAndRotation(pos, rot);
-
-            // Keep the authored steering geometry, then add the live steer angle.
-            float steerAngle = Steer ? Collider.steerAngle : 0f;
-            _visual.localRotation = _baseLocalRotation * Quaternion.Euler(0f, steerAngle, 0f);
-            _visual.position = pos;
         }
     }
 }

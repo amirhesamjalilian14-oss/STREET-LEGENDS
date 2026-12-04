@@ -52,6 +52,8 @@ namespace StreetLegends.CameraRig
                 _camera = go.AddComponent<Camera>();
                 go.AddComponent<AudioListener>();
             }
+            // Camera.main is tag-driven; WeatherSystem (rain follow) depends on it.
+            _camera.gameObject.tag = "MainCamera";
             _camera.nearClipPlane = 0.12f;
             _camera.farClipPlane = 700f;
             _camera.fieldOfView = baseFov;
@@ -121,7 +123,9 @@ namespace StreetLegends.CameraRig
 
             // Speed based FOV + impact shake
             float targetFov = Mathf.Lerp(baseFov, maxFov,
-                _vehicle != null ? Mathf.Clamp01(_vehicle.SpeedKmh / _vehicle.Data.topSpeedKmh) : 0f);
+                _vehicle != null && _vehicle.Data != null
+                    ? Mathf.Clamp01(_vehicle.SpeedKmh / _vehicle.Data.topSpeedKmh)
+                    : 0f);
 
             if (_shake > 0.001f)
             {

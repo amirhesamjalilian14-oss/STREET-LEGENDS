@@ -59,12 +59,18 @@ See the table in `DEVELOPMENT_STATUS.md` §A — all **15 core requirements** ar
 | --- | --- | --- |
 | **Multiplayer** | interface + lobby FSM only | implement `INetworkTransport` over Unity Multiplayer Services (Lobby+Relay+NGO) or Mirror/FishNet; requires a Project ID / server. The UI already reports `NOT CONFIGURED` honestly. |
 | **URP asset** | package installed, asset not assigned | follow `SETUP_GUIDE.md` §4 (2 minutes) and assign it to Graphics + all Quality levels |
-| **Save dictionary** | `Dictionary<string,int>` in `SaveData` | `JsonUtility` does not serialise dictionaries → convert to `List<UpgradeEntry>` and adapt `GarageManager` (4 call sites) |
+| **Android APK** | CI pipeline ready, awaiting Unity licence secret | add the `UNITY_LICENSE` secret (free Personal licence, steps in `BUILDING.md`), then run the release workflow |
 | **World variety** | one circuit with elevation + city blocks | add distinct biomes (coast, highway, mountain pass) — architecture supports a second `WorldBuilder` |
 | **Mission chain** | 4 independent missions | add unlock order / rewards curve |
 | **Authored art** | procedural only | replace `VehicleFactory.BuildBody` with prefabs; keep `VehicleController` untouched |
 | **Persian font** | built-in font | drop `Vazirmatn-Regular.ttf` into `Assets/Fonts` and return it from `UIFactory.DefaultFont` |
 | **LOD / texture budget** | not needed yet | add LOD groups when authored meshes arrive |
+
+Fixed by the 2026-12-04 agent review (do not redo): save dictionary → `List<UpgradeEntry>`
+v2 format, missing EventSystem, TimeTrial completion, missing `MainCamera` tag, wheel spin
+pose overwrite, per-frame `FindObjectOfType` in `PoliceUnit`, no-op safe area, compile
+errors in `HUDView`/`UIManager`/`VehicleInput`/`VehicleController`. Details and diffs:
+`DEVELOPMENT_STATUS.md` §F.
 
 ## 5. Known problems / risks (read before changing code)
 
@@ -85,18 +91,21 @@ See the table in `DEVELOPMENT_STATUS.md` §A — all **15 core requirements** ar
 
 ## 6. Your task list (in order)
 
-1. **Verify it opens.** Fix any compile error; the code targets C# 9 / Unity 2022.3.
-2. **Fix the save dictionary** (§4 row 3) — small, unblocks upgrade persistence.
-3. **Assign the URP asset** and confirm pink materials are gone.
-4. **Play-test the drive loop**: acceleration to top speed, braking distance, drift feel,
+1. **Run the static verification**: `python Tools/verify_project.py` — must print
+   `RESULT: OK` before anything else.
+2. **Produce a real APK**: add the `UNITY_LICENSE` secret (steps in `BUILDING.md`) and run
+   `.github/workflows/release-android.yml` — this is the first true compile authority.
+3. **Verify it opens.** Open in Unity 2022.3.45f1, press Play, drive one lap.
+4. **Assign the URP asset** and confirm pink materials are gone.
+5. **Play-test the drive loop**: acceleration to top speed, braking distance, drift feel,
    nitro duration, camera modes. Tune `VehicleData` values, not the controller.
-5. **Device test** on a mid-range Android (60 fps target): check touch targets ≥ 96 px,
-   notch safe area, thermal throttling after 10 minutes of play.
-6. **Add one authored car prefab** through `VehicleFactory` to prove the swap path.
-7. **Multiplayer**: only after 1–6. Create the Services Project ID, add
+6. **Device test** on a mid-range Android (60 fps target): touch targets are ≥ 96 px and
+   the safe area is applied; check thermal throttling after 10 minutes of play.
+7. **Add one authored car prefab** through `VehicleFactory` to prove the swap path.
+8. **Multiplayer**: only after 1–6. Create the Services Project ID, add
    `com.unity.netcode.gameobjects` + `com.unity.services.multiplayer`, implement the
    transport, then replace the honest placeholder panel with a real lobby UI.
-8. Update `DEVELOPMENT_STATUS.md` after every milestone — it is the contract with QA.
+9. Update `DEVELOPMENT_STATUS.md` after every milestone — it is the contract with QA.
 
 ## 7. Conventions to keep
 

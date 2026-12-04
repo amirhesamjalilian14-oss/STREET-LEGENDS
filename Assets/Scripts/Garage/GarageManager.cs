@@ -64,7 +64,8 @@ namespace StreetLegends.Garage
         {
             foreach (var vehicle in _vehicles)
             {
-                if (SaveSystem.Data.upgrades.TryGetValue(vehicle.id, out int level))
+                int level = SaveSystem.Data.GetUpgradeLevel(vehicle.id);
+                if (level > 0)
                 {
                     vehicle.engineLevel = Mathf.Clamp(level, 0, 5);
                     vehicle.gripLevel = Mathf.Clamp(level - 1, 0, 5);
@@ -164,14 +165,14 @@ namespace StreetLegends.Garage
             var vehicle = _vehicles.Find(v => v.id == vehicleId);
             if (vehicle == null) return false;
 
-            int level = SaveSystem.Data.upgrades.TryGetValue(vehicleId, out int stored) ? stored : 0;
+            int level = SaveSystem.Data.GetUpgradeLevel(vehicleId);
             if (level >= 5) return false;
 
             int cost = 750 + level * 650;
             if (SaveSystem.Data.credits < cost) return false;
 
             SaveSystem.Data.credits -= cost;
-            SaveSystem.Data.upgrades[vehicleId] = level + 1;
+            SaveSystem.Data.SetUpgradeLevel(vehicleId, level + 1);
 
             switch (branch)
             {
@@ -187,7 +188,7 @@ namespace StreetLegends.Garage
                     break;
                 default:
                     SaveSystem.Data.credits += cost;
-                    SaveSystem.Data.upgrades[vehicleId] = level;
+                    SaveSystem.Data.SetUpgradeLevel(vehicleId, level);
                     return false;
             }
 
@@ -198,7 +199,7 @@ namespace StreetLegends.Garage
 
         public int GetUpgradeLevel(string vehicleId)
         {
-            return SaveSystem.Data.upgrades.TryGetValue(vehicleId, out int level) ? level : 0;
+            return SaveSystem.Data.GetUpgradeLevel(vehicleId);
         }
 
         public int UpgradeCost(string vehicleId)

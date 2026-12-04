@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace StreetLegends.UI
 {
@@ -56,6 +57,8 @@ namespace StreetLegends.UI
 
         public static Canvas CreateCanvas(string name, Transform parent)
         {
+            EnsureEventSystem(parent);
+
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
 
@@ -70,6 +73,19 @@ namespace StreetLegends.UI
 
             go.AddComponent<GraphicRaycaster>();
             return canvas;
+        }
+
+        /// <summary>
+        /// uGUI pointer events require an EventSystem in the scene. Both canvases are
+        /// built from code at runtime, so the editor's automatic EventSystem creation
+        /// never happens - one is created here exactly once.
+        /// </summary>
+        private static void EnsureEventSystem(Transform parent)
+        {
+            if (UnityEngine.Object.FindObjectOfType<EventSystem>() != null) return;
+
+            var go = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            go.transform.SetParent(parent, false);
         }
 
         public static RectTransform Rect(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax,
@@ -230,13 +246,52 @@ namespace StreetLegends.UI
             if (go != null && go.activeSelf != visible) go.SetActive(visible);
         }
 
-        /// <summary>Splits a screen into a safe area box (notches on Android).</summary>
+        /// <summary>Screen-area root that tracks Android notches and rounded corners.</summary>
         public static RectTransform SafeArea(Transform parent, string name)
         {
             var rect = Rect(parent, name, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
+            rect.gameObject.AddComponent<SafeAreaFitter>();
             return rect;
+        }
+    }
+
+    /// <summary>
+    /// Applies <c>Screen.safeArea</c> to the RectTransform and keeps it updated when the
+    /// resolution changes (rotation, split screen, foldables). Without this the HUD's
+    /// steering pads can sit under the notch or the system gesture bar.
+    /// </summary>
+    public sealed class SafeAreaFitter : MonoBehaviour
+    {
+        private Rect _applied = new Rect(-1f, -1f, -1f, -1f);
+        private Vector2 _screen = Vector2.zero;
+
+        private void OnEnable() => Apply();
+        private void Update() => Apply();
+
+        private void Apply()
+        {
+            var safe = Screen.safeArea;
+            if (safe == _applied && Screen.width == _screen.x && Screen.height == _screen.y) return;
+
+            _applied = safe;
+            _screen = new Vector2(Screen.width, Screen.height);
+
+            var rect = transform as RectTransform;
+            if (rect == null || Screen.width <= 0 || Screen.height <= 0) return;
+
+            Vector2 anchorMin = safe.position;
+            Vector2 anchorMax = safe.position + safe.size;
+            anchorMin.x /= Screen.width;
+            anchorMin.y /= Screen.height;
+            anchorMax.x /= Screen.width;
+            anchorMax.y /= Screen.height;
+
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
     }
 
