@@ -26,28 +26,31 @@ Unity Personal is free for this revenue level. Generate a licence file and add i
 repository secret. **Never commit licence files.**
 
 1. Download and install [Unity Hub](https://unity.com/download), then Unity **2022.3.45f1**
-   (or any 2022.3 LTS) with the **Android Build Support** module.
-2. Open Unity once and sign in / activate the free **Personal** licence on this machine.
-3. Create the manual activation request file:
+   (or any 2022.3 LTS) with the **Android Build Support** module. Sign in with your Unity
+   account — the free **Personal** licence activates automatically for local use.
+2. Create the manual activation request file for CI — run in a terminal, in any folder:
 
-   ```bash
-   # adjust the image tag if your exact editor version differs
-   docker run --rm \
-     -v "$(pwd)":/activity \
-     unityci/editor:ubuntu-2022.3.45f1-android-3.1.0 \
-     xvfb-run -a unity-editor \
-       -logFile - -nographics -batchmode -quit \
-       -manualLicenseFile /activity/Unity_2022.3.45f1.alf
+   Windows (command prompt):
+   ```bat
+   "C:\Program Files\Unity\Hub\Editor\2022.3.45f1\Editor\Unity.exe" -batchmode -nographics -quit -logFile manual.log -createManualActivationFile
    ```
 
-   → produces `Unity_v2022.x.ulf`-style request file (`Unity_2022.3.45f1.alf`).
-4. Upload the `.alf` at <https://license.unity3d.com/manual> and download the returned
-   **`.ulf`** licence file.
-5. On GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
+   Linux / macOS (with Unity installed), or Docker (no local Unity needed):
+   ```bash
+   unity-editor -batchmode -nographics -quit -logFile - -createManualActivationFile
+   # or:
+   docker run --rm -v "$(pwd)":/activity unityci/editor:ubuntu-2022.3.45f1-android-3.1.0 \
+     xvfb-run -a unity-editor -logFile - -nographics -batchmode -quit -createManualActivationFile
+   ```
+
+   → creates **`Unity_v2022.3.45f1.alf`** in the current folder.
+3. Upload the `.alf` at <https://license.unity3d.com/manual>, choose the **Personal**
+   licence when asked, and download the returned **`.ulf`** licence file.
+4. On GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
    - Name: `UNITY_LICENSE` — Value: the **entire content** of the `.ulf` file (it is text).
 
    (Pro/Plus users instead add `UNITY_EMAIL`, `UNITY_PASSWORD`, `UNITY_SERIAL`.)
-6. Re-run the workflow (**Actions → Android Release → Run workflow**). The run now
+5. Re-run the workflow (**Actions → Android Release → Run workflow**). The run now
    proceeds through activation and produces the APK/AAB.
 
 ### Where to get the APK after a successful run
