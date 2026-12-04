@@ -20,22 +20,44 @@ does everything automatically:
 3. **release** — uploads `StreetLegends-APK` / `StreetLegends-AAB` artifacts (30 days)
    and creates a GitHub Release (`v0.1.xxx`) with both files attached.
 
-### One-time setup (required — ~10 minutes, free)
+### One-time setup — TWO supported ways
 
-Unity Personal is free for this revenue level. Generate a licence file and add it as a
-repository secret. **Never commit licence files.**
+Unity Personal is free for this revenue level. **Never commit licence files or
+credentials to the repo** — they only ever go into encrypted Actions secrets.
 
-1. Download and install [Unity Hub](https://unity.com/download), then Unity **2022.3.45f1**
-   (or any 2022.3 LTS) with the **Android Build Support** module. Sign in with your Unity
-   account — the free **Personal** licence activates automatically for local use.
-2. Create the manual activation request file for CI — run in a terminal, in any folder:
+#### Way 1 (recommended): fully automated Personal licence, no manual file handling
 
-   Windows (command prompt):
+The workflow signs in to Unity's licence service by itself and builds in the same run.
+
+1. Create a free Unity account at <https://id.unity.com> (or use an existing one).
+2. GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
+   - `UNITY_EMAIL` — the e-mail you log in to Unity with
+   - `UNITY_PASSWORD` — that account's password
+3. Verification-code channel (Unity asks for one at sign-in) — add **one** of these:
+   - Authenticator app → add secret `UNITY_TOTP_KEY` = the setup key shown at
+     `id.unity.com/en/settings/tfa/new` under *"Can't scan the barcode?"*
+   - No authenticator app → Unity e-mails the code; the pipeline reads it over IMAP.
+     Supported mailboxes: **Gmail, Outlook/Hotmail, Yahoo, Foxmail, QQ** (IMAP enabled).
+     If your mail password differs from `UNITY_PASSWORD`, add secret `EMAIL_PASSWORD`.
+     (For Gmail, use an App Password: myaccount.google.com → Security → App passwords.)
+4. Run **Actions → Android Release → Run workflow**. The job generates the activation
+   file, acquires the Personal licence and builds the APK/AAB in one run.
+5. If the mailbox is not IMAP-readable (other providers), use Way 2 below — the failed
+   run still uploads a `unity-activation-file` artifact with the `.alf` for you.
+
+> Your Unity credentials live in GitHub's encrypted secret store and are only exposed
+> to the workflow steps that need them. They are never printed to logs or committed.
+
+#### Way 2 (fallback): manual .alf → .ulf
+
+1. Generate the activation file — Windows command prompt (Unity Hub installed):
+
    ```bat
    "C:\Program Files\Unity\Hub\Editor\2022.3.45f1\Editor\Unity.exe" -batchmode -nographics -quit -logFile manual.log -createManualActivationFile
    ```
 
-   Linux / macOS (with Unity installed), or Docker (no local Unity needed):
+   Linux / macOS, or Docker (no local Unity needed):
+
    ```bash
    unity-editor -batchmode -nographics -quit -logFile - -createManualActivationFile
    # or:
@@ -44,14 +66,13 @@ repository secret. **Never commit licence files.**
    ```
 
    → creates **`Unity_v2022.3.45f1.alf`** in the current folder.
-3. Upload the `.alf` at <https://license.unity3d.com/manual>, choose the **Personal**
+2. Upload the `.alf` at <https://license.unity3d.com/manual>, choose the **Personal**
    licence when asked, and download the returned **`.ulf`** licence file.
-4. On GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
+3. GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
    - Name: `UNITY_LICENSE` — Value: the **entire content** of the `.ulf` file (it is text).
 
    (Pro/Plus users instead add `UNITY_EMAIL`, `UNITY_PASSWORD`, `UNITY_SERIAL`.)
-5. Re-run the workflow (**Actions → Android Release → Run workflow**). The run now
-   proceeds through activation and produces the APK/AAB.
+4. Run the workflow (**Actions → Android Release → Run workflow**) to produce the APK/AAB.
 
 ### Where to get the APK after a successful run
 
