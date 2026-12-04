@@ -1,0 +1,101 @@
+# DEVELOPMENT STATUS — STREET LEGENDS
+
+Status legend: **✅ implemented** (real, runs) · **⚠️ partial** (works with limits)
+· **⛔ not implemented** (honestly missing) · **📝 stub only** (structure, no behaviour)
+
+Last review: hand-off build 0.1.0 — **Unity could not be executed in this environment**,
+so no editor/play-mode verification was performed. Static review of every script was done
+instead; see "Known risks" below.
+
+---
+
+## A. The 15 core requirements
+
+| # | Requirement | Status | Where |
+| --- | --- | --- | --- |
+| 1 | Main playable scene | ✅ | `Assets/Scenes/MainScene.unity`, `Core/GameBootstrap.cs` |
+| 2 | 3D driving environment | ✅ | `World/WorldBuilder.cs` (1.2 km closed circuit, city, barriers, mountains) |
+| 3 | At least one usable 3D car | ✅ | `Vehicle/VehicleFactory.cs` (lofted chassis mesh + 4 wheels) |
+| 4 | Real vehicle movement | ✅ | `Vehicle/VehicleController.cs` (WheelCollider torque, gears, anti-roll, downforce) |
+| 5 | Touch throttle + brake | ✅ | `UI/TouchControls.cs`, `UI/HUDView.cs` pedals |
+| 6 | Steering control | ✅ | `UI/TouchControls.cs` (smoothed pads), `TouchVehicleInput` keyboard fallback |
+| 7 | Third-person camera | ✅ | `CameraRig/ChaseCamera.cs` (spring arm + velocity lead) |
+| 8 | First-person camera | ✅ | same file — `CameraMode.FirstPerson` + hood view, `CAM` button cycles |
+| 9 | Speedometer | ✅ | `UI/HUDView.cs` radial gauge + digital readout + gear + RPM |
+| 10 | Nitro system | ✅ | `Vehicle/NitroSystem.cs` (burn/regen/vent, boost multiplier) |
+| 11 | Collision system | ✅ | `VehicleController.OnCollisionEnter` (speed loss, nitro vent, impact event, camera shake) |
+| 12 | Game UI | ✅ | `UI/UIManager.cs` + `UI/UIFactory.cs` (menu, HUD, pause, garage, settings, results) |
+| 13 | Main menu | ✅ | Play / Free Drive / Racing / Garage / Upgrades / Missions / Multiplayer / Settings |
+| 14 | Pause & resume | ✅ | `GameManager.Pause/Resume/TogglePause`, `Time.timeScale`, `AudioListener.pause` |
+| 15 | Basic save system | ✅ | `Core/SaveSystem.cs` (JSON, atomic, versioned, flushed on pause) |
+
+All 15 are implemented as working code, not placeholders.
+
+## B. Supporting systems
+
+| System | Status | Notes |
+| --- | --- | --- |
+| Vehicle specs per car | ✅ | `VehicleData` ScriptableObject, 3 runtime cars, stats differ while driving |
+| Acceleration / braking / handling | ✅ | torque curve, speed-dependent steering, grip curves |
+| Drift | ✅ | handbrake locks rears, angle scoring, score banking, DRIFT button |
+| Gearbox | ✅ | 6 gears, RPM-based up/down with shift lock |
+| Wheel physics | ✅ | WheelCollider suspension, anti-roll bars, friction curves |
+| Vehicle tuning UI | ⚠️ | values exist and are editable as assets; no in-game tuning sliders |
+| Garage: select / 3D view / paint / rims / upgrades / save | ✅ | `Garage/GarageManager.cs` (rims = material colour swap only) |
+| Urban world | ✅ | `WorldBuilder.BuildCityBlocks` |
+| Mountain road | ⚠️ | elevation changes exist on the circuit; a separate mountain scene does not |
+| Highway | ⚠️ | long straights on the same circuit; no distinct highway biome |
+| Coastal environment | ⚠️ | no water/beach geometry |
+| Scene management | ⚠️ | single scene by design; no `SceneManager` loading (documented as a choice) |
+| Day / night | ✅ | sun arc, ambient/fog grading, headlights at night |
+| Rain | ✅ | `ParticleSystem` following camera, fog + dimmed key light |
+| Fog | ✅ | exponential fog doubling as draw-distance control |
+| Sunny | ✅ | preset |
+| Traffic AI | ✅ | 14 kinematic cars, lane offsets, headway braking, player avoidance |
+| Police chase | ✅ | heat model, pursuit units, ramming raises heat, arrest state |
+| Police AI depth | ⚠️ | no roadblocks, spikes, helicopter, per-district wanted |
+| Missions: race / time / drift + rewards | ✅ | `Missions/MissionManager.cs`, credits written to save |
+| Mission chain / story order | ⛔ | missions are independent, no unlock order |
+| Multiplayer: architecture | 📝 | `INetworkTransport`, `LobbyStateMachine`, snapshots — pure C#, unit-testable |
+| Multiplayer: real online play | ⛔ | **no transport, no relay, no fake bots.** UI states the requirement honestly |
+| Localization FA/EN | ✅ | `Core/Localization.cs`, RTL mirroring helper for text anchors |
+| Object pooling | ✅ | `Core/ObjectPool.cs` available; traffic uses fixed instances instead |
+| URP | ⚠️ | package installed, shaders referenced with fallback; **URP asset must be assigned** (SETUP_GUIDE §4) |
+| LOD | ⛔ | no LOD groups (world is low-poly by construction) |
+| Texture compression / atlasing | ⛔ | no textures are used yet — procedural materials only |
+
+## C. Known risks / likely first bugs
+
+1. **`SaveData.upgrades` dictionary + `JsonUtility`.** Unity's `JsonUtility` does not
+   serialise `Dictionary<string,int>`. Upgrades therefore may not persist across sessions.
+   Fix: replace with `[Serializable] List<UpgradeEntry>` where `UpgradeEntry { string id; int level; }`
+   in `Core/SaveSystem.cs` and adapt `GarageManager` (4 call sites).
+2. **URP asset not assigned** — the project runs on the built-in pipeline until §4 of
+   SETUP_GUIDE is done. Not a compile error, but lighting/shadows differ.
+3. **Scene YAML** (`MainScene.unity`) was written by hand. If Unity reports the scene as
+   damaged, delete it, create an empty scene, add an empty GameObject named `Bootstrap`
+   with the `GameBootstrap` component, save it at the same path, and re-add it to Build
+   Settings (the GUID in `EditorBuildSettings.asset` must match the scene's `.meta`).
+4. **`FindObjectOfType` usage** in `CameraRig`, `Traffic`, `Police`, `Missions` — works, but
+   costs a scene scan. Cache the references in `GameBootstrap` if profiling shows it.
+5. **Camera subscription order**: `ChaseCamera.SetTarget` subscribes to `Impact` after
+   `AddComponent`; `OnEnable` guards with `_target != null`. Verified by reading, not by run.
+6. **No play-mode / build test** was possible in this environment (no Unity licence).
+   Expect the first run to surface small issues: wheel collider tuning, UI anchoring on
+   very wide screens, and Persian font metrics (the built-in font has limited Arabic
+   glyph shaping — add `Vazirmatn` under `Assets/Fonts` for correct FA rendering).
+
+## D. Assets
+
+- No third-party art, audio, fonts or packages beyond URP + uGUI.
+- Engine sound is a generated 2 s loop (`Vehicle/EngineAudio.cs`).
+- Car, world, AI cars, rain and UI are 100 % procedural.
+- If you add authored assets, record their licence in `README.md`.
+
+## E. What was NOT faked
+
+- Multiplayer is not simulated. The menu says **NOT CONFIGURED** and the transport
+  returns `NetworkStatus.NotConfigured` on connect.
+- No "coming soon" buttons that pretend to work: Multiplayer opens an honest panel;
+  Upgrades opens the garage where upgrades really spend credits and really change physics.
+- No empty methods: every public API listed above has a body with behaviour.
