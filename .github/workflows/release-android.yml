@@ -41,7 +41,7 @@ jobs:
         run: python Tools/verify_project.py
 
   build-android:
-    name: Build Android APK (Unity ${{ env.UNITY_VERSION }})
+    name: Build Android APK (Unity 2022.3.45f1)
     runs-on: ubuntu-latest
     needs: static-checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
